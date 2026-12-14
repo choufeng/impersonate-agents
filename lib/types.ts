@@ -84,6 +84,7 @@ export interface Combination {
  * 用于 Popup 页面的临时参数修改
  */
 export type TempOverride = {
+  id?: string; // Tail parameter id
   key: string;
   enabled: boolean;
   isModified: boolean;

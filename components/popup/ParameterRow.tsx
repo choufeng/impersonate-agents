@@ -6,6 +6,8 @@ interface ParameterRowProps {
   onValueChange: (key: string, value: string) => void;
   onToggleChange: (key: string, enabled: boolean) => void;
   onResetParameter: (key: string) => void;
+  onRemove?: (id: string) => void;
+  removeTitle?: string;
 }
 
 export default function ParameterRow({
@@ -13,6 +15,8 @@ export default function ParameterRow({
   onValueChange,
   onToggleChange,
   onResetParameter,
+  onRemove,
+  removeTitle,
 }: ParameterRowProps) {
   const isOpty = param.isOpty;
 
@@ -55,7 +59,7 @@ export default function ParameterRow({
               </span>
             </Tooltip>
           </div>
-          <div className="flex items-center gap-2 shrink-0 w-24">
+          <div className="flex items-center gap-2 shrink-0 w-32">
             <input
               type="text"
               className="input input-xs input-bordered w-full"
@@ -79,6 +83,15 @@ export default function ParameterRow({
                 title="恢复原始值"
               >
                 ↩️
+              </button>
+            )}
+            {onRemove && param.id && (
+              <button
+                className="text-xs btn btn-xs btn-ghost"
+                onClick={() => onRemove(param.id as string)}
+                title={removeTitle}
+              >
+                ✕
               </button>
             )}
           </div>

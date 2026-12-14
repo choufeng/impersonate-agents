@@ -194,6 +194,8 @@ export interface Translations {
     tailParameters: string;
     optyParameters: string;
     resetAll: string;
+    addParameter: string;
+    removeParameter: string;
     openSettings: string;
     redirecting: string;
     redirect: string;
@@ -412,6 +414,8 @@ export const en: Translations = {
     tailParameters: "Parameters",
     optyParameters: "opty Parameters",
     resetAll: "Reset All",
+    addParameter: "+ Add / switch parameter",
+    removeParameter: "Remove for now",
     openSettings: "Open Settings",
     redirecting: "Redirecting...",
     redirect: "Redirect",
@@ -628,6 +632,8 @@ export const zh: Translations = {
     tailParameters: "参数",
     optyParameters: "opty 参数",
     resetAll: "重置全部",
+    addParameter: "+ 添加 / 切换参数",
+    removeParameter: "临时移除",
     openSettings: "打开设置",
     redirecting: "跳转中...",
     redirect: "跳转",

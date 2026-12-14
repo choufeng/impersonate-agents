@@ -556,6 +556,7 @@ export interface PopupTempState {
   tempAgentId: string | null;
   tempPortId: string | null;
   tempUriId: string | null;
+  tempTailParameterIds?: string[];
   tempOverrides: Record<string, boolean>; // Map 转为 Object 存储
   tempValueOverrides: Record<string, string>; // Map 转为 Object 存储
 }

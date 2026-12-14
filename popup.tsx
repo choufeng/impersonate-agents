@@ -24,6 +24,7 @@ import {
   getPopupTempState,
   clearPopupTempState,
 } from "./lib/storage";
+import { selectTailParameter } from "./lib/tail-parameter-selection";
 import {
   buildParametersWithOverrides,
   executeRedirectFlow,
@@ -82,6 +83,12 @@ function PopupContent() {
   const [tempPortId, setTempPortId] = useState<string | null>(null);
   const [tempUriId, setTempUriId] = useState<string | null>(null);
 
+  // null means "use the combination's own tail parameters"
+  const [tempTailParameterIds, setTempTailParameterIds] = useState<
+    string[] | null
+  >(null);
+  const [allTailParams, setAllTailParams] = useState<TailParameter[]>([]);
+
   const [agent, setAgent] = useState<Agent | null>(null);
   const [port, setPort] = useState<Port | null>(null);
   const [uri, setUri] = useState<UriEntry | null>(null);
@@ -116,6 +123,7 @@ function PopupContent() {
       setTempAgentId(null);
       setTempPortId(null);
       setTempUriId(null);
+      setTempTailParameterIds(null);
       setEnableAutoSave(false);
     }
   }, [selectedCombinationId]);
@@ -126,7 +134,14 @@ function PopupContent() {
       console.log("💾 [POPUP] 临时状态变化，自动保存");
       saveTempState();
     }
-  }, [tempAgentId, tempPortId, tempUriId, tempOverrides, tempValueOverrides]);
+  }, [
+    tempAgentId,
+    tempPortId,
+    tempUriId,
+    tempTailParameterIds,
+    tempOverrides,
+    tempValueOverrides,
+  ]);
 
   const loadInitialData = async () => {
     try {
@@ -168,10 +183,9 @@ function PopupContent() {
           getOptyParameters(),
         ]);
 
+        setAllTailParams(allTailParams);
+
         // 过滤出当前组合中选中的参数
-        const selectedTailParams = allTailParams.filter((param) =>
-          combination.tailParameterIds.includes(param.id),
-        );
         const selectedOptyParams = allOptyParams.filter((param) =>
           combination.optyParameterIds.includes(param.id),
         );
@@ -190,6 +204,11 @@ function PopupContent() {
           setTempAgentId(tempState.tempAgentId);
           setTempPortId(tempState.tempPortId);
           setTempUriId(tempState.tempUriId);
+          setTempTailParameterIds(
+            tempState.tempTailParameterIds?.filter((id) =>
+              allTailParams.some((p) => p.id === id),
+            ) ?? null,
+          );
 
           // 恢复临时修改
           restoredTempOverrides = new Map(
@@ -206,6 +225,7 @@ function PopupContent() {
           setTempAgentId(combination.agentId);
           setTempPortId(combination.portId);
           setTempUriId(combination.uriId);
+          setTempTailParameterIds(null);
 
           // 清除临时修改
           setTempOverrides(new Map());
@@ -214,18 +234,6 @@ function PopupContent() {
 
         // 构建 TempOverride 数组（应用恢复的临时修改）
         const combinedParams: TempOverride[] = [
-          ...selectedTailParams.map((param) => {
-            const hasValueOverride = restoredTempValueOverrides.has(param.key);
-            return {
-              key: param.key,
-              value: hasValueOverride
-                ? (restoredTempValueOverrides.get(param.key) as string)
-                : param.value,
-              isOpty: false,
-              enabled: true,
-              isModified: hasValueOverride,
-            };
-          }),
           ...selectedOptyParams.map((param) => {
             const keyWithPrefix = `opty_${param.key}`;
             const hasToggleOverride = restoredTempOverrides.has(keyWithPrefix);
@@ -271,6 +279,7 @@ function PopupContent() {
       tempAgentId,
       tempPortId,
       tempUriId,
+      tempTailParameterIds: tempTailParameterIds ?? undefined,
       tempOverrides: Object.fromEntries(tempOverrides),
       tempValueOverrides: Object.fromEntries(tempValueOverrides),
     };
@@ -334,7 +343,52 @@ function PopupContent() {
     );
   };
 
+  const effectiveTailParameterIds =
+    tempTailParameterIds ?? selectedCombination?.tailParameterIds ?? [];
+
+  const tailRows: TempOverride[] = allTailParams
+    .filter((p) => effectiveTailParameterIds.includes(p.id))
+    .map((p) => {
+      const hasValueOverride = tempValueOverrides.has(p.key);
+      return {
+        id: p.id,
+        key: p.key,
+        value: hasValueOverride
+          ? (tempValueOverrides.get(p.key) as string)
+          : p.value,
+        isOpty: false,
+        enabled: true,
+        isModified: hasValueOverride,
+      };
+    });
+
+  const dropValueOverride = (key: string) =>
+    setTempValueOverrides((prev) => {
+      const next = new Map(prev);
+      next.delete(key);
+      return next;
+    });
+
+  const handleAddTailParameter = (id: string) => {
+    const added = allTailParams.find((p) => p.id === id);
+    if (!added || effectiveTailParameterIds.includes(id)) return;
+    const replaced = allTailParams.find(
+      (p) => effectiveTailParameterIds.includes(p.id) && p.key === added.key,
+    );
+    if (replaced) dropValueOverride(added.key);
+    setTempTailParameterIds(
+      selectTailParameter(effectiveTailParameterIds, allTailParams, id),
+    );
+  };
+
+  const handleRemoveTailParameter = (id: string) => {
+    const removed = allTailParams.find((p) => p.id === id);
+    if (removed) dropValueOverride(removed.key);
+    setTempTailParameterIds(effectiveTailParameterIds.filter((i) => i !== id));
+  };
+
   const handleResetAllParameters = () => {
+    setTempTailParameterIds(null);
     setTempOverrides(new Map());
     setTempValueOverrides(new Map());
     setParams((prevParams) =>
@@ -398,7 +452,7 @@ function PopupContent() {
 
       // 基础参数（来自当前组合选中的参数）
       const baseTailParams = allTailParams.filter((param) =>
-        selectedCombination.tailParameterIds.includes(param.id),
+        effectiveTailParameterIds.includes(param.id),
       );
       const baseOptyParams = allOptyParams.filter((param) =>
         selectedCombination.optyParameterIds.includes(param.id),
@@ -587,13 +641,21 @@ function PopupContent() {
               <div className="px-4">
                 <ParameterSection
                   title={t("popup.tailParameters")}
-                  params={params.filter((p) => !p.isOpty)}
+                  params={tailRows}
                   tempOverrides={tempOverrides}
                   tempValueOverrides={tempValueOverrides}
                   onValueChange={handleValueChange}
                   onToggleChange={handleToggleChange}
                   onResetParameter={handleResetParameter}
                   onResetAllParameters={handleResetAllParameters}
+                  onRemoveParameter={handleRemoveTailParameter}
+                  onAddParameter={handleAddTailParameter}
+                  addOptions={allTailParams.map((p) => ({
+                    id: p.id,
+                    label: `${p.key} = ${p.value}`,
+                    description: p.description,
+                  }))}
+                  forceShowReset={tempTailParameterIds !== null}
                 />
               </div>
 
